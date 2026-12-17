@@ -77,3 +77,24 @@ def draw_boxes(rgb: np.ndarray, crops: List[FaceCrop],
             cv2.putText(out, labels[i], (x1, max(18, y1 - 8)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
     return out
+
+
+# In the Kaggle training data the detected face box is a median 41% of image height.
+FACE_FRACTION = 0.41
+
+
+def matched_crop(rgb: np.ndarray, box: Tuple[int, int, int, int],
+                 frac: float = FACE_FRACTION) -> np.ndarray:
+    """Square crop centred on the face so that box height / crop side == frac.
+
+    Uses reflect padding when the crop extends past the image border.
+    """
+    h, w = rgb.shape[:2]
+    x1, y1, x2, y2 = box
+    side = int(round((y2 - y1) / frac))
+    side = max(32, min(side, 2 * max(h, w)))
+    cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+    pad = max(h, w)
+    padded = cv2.copyMakeBorder(rgb, pad, pad, pad, pad, cv2.BORDER_REFLECT_101)
+    sx, sy = cx + pad - side // 2, cy + pad - side // 2
+    return padded[sy:sy + side, sx:sx + side].copy()
