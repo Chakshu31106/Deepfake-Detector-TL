@@ -1,0 +1,3 @@
+view,n_images,auc,bal_acc@0.5,n_videos,video_auc
+full,1199,0.705,0.646,600,0.733
+matched,1039,0.592,0.544,571,0.599
