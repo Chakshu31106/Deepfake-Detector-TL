@@ -8,6 +8,12 @@ from detector.face import FACE_FRACTION, FaceDetector, matched_crop
 from detector.models import CANDIDATES, FAKE_LABEL_OVERRIDES, DeepfakeClassifier
 from detector.video import sample_frames
 
+FINETUNED_KEY = "finetuned"
+
+
+def model_choices() -> List[str]:
+    return [FINETUNED_KEY] + list(CANDIDATES)
+
 
 @dataclass
 class FaceResult:
@@ -24,14 +30,19 @@ class FrameResult:
 
 
 class DeepfakePipeline:
-    def __init__(self, model_key: str = "dima806", face_fraction: float = FACE_FRACTION):
-        if model_key not in CANDIDATES:
-            raise ValueError(f"Unknown model '{model_key}'. Options: {list(CANDIDATES)}")
+    def __init__(self, model_key: str = FINETUNED_KEY):
+        if model_key == FINETUNED_KEY:
+            from detector.finetuned import FineTunedClassifier   # lazy: needs timm
+            self.clf = FineTunedClassifier()
+        elif model_key in CANDIDATES:
+            self.clf = DeepfakeClassifier(CANDIDATES[model_key],
+                                          fake_label=FAKE_LABEL_OVERRIDES.get(model_key))
+        else:
+            raise ValueError(f"Unknown model '{model_key}'. Options: {model_choices()}")
         self.model_key = model_key
-        self.fraction = face_fraction
+        # every model carries the face framing it was trained or tested with
+        self.fraction = getattr(self.clf, "face_fraction", FACE_FRACTION)
         self.detector = FaceDetector(padding=0.0, min_size=20)
-        self.clf = DeepfakeClassifier(CANDIDATES[model_key],
-                                      fake_label=FAKE_LABEL_OVERRIDES.get(model_key))
 
     def analyze_image(self, rgb: np.ndarray) -> List[FaceResult]:
         """Score every face in an RGB image, largest face first."""
